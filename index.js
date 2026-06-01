@@ -20,35 +20,20 @@ app.post("/webhook", async (req, res) => {
     const message = req.body.Body || "";
     const from = req.body.From || "";
 
-    // Twilio sends ProfileName if the user has a WhatsApp display name
     const senderName = req.body.ProfileName || from.replace("whatsapp:", "");
 
     console.log(`📩 Message from ${senderName}: ${message}`);
 
-    // Check if message contains "task" (case insensitive)
-    if (message.toLowerCase().includes("task")) {
-      // Strip the word "task" from content for a clean title
-      const taskContent = message.replace(/task/gi, "").trim() || message;
-      const taskWithSender = `[${senderName}] ${taskContent}`;
+    const taskWithSender = `[${senderName}] ${message}`;
+    await createTodoistTask(taskWithSender);
+    console.log(`✅ Task created: ${taskWithSender}`);
 
-      await createTodoistTask(taskWithSender);
-      console.log(`✅ Task created: ${taskWithSender}`);
+    const twiml = `<?xml version="1.0" encoding="UTF-8"?>
+      <Response>
+        <Message>✅ Task added to Todoist: "${message}"</Message>
+      </Response>`;
+    res.type("text/xml").send(twiml);
 
-      // Reply back to WhatsApp
-      const twiml = `<?xml version="1.0" encoding="UTF-8"?>
-        <Response>
-          <Message>✅ Task added to Todoist: "${taskContent}"</Message>
-        </Response>`;
-      res.type("text/xml").send(twiml);
-    } else {
-      // Message doesn't contain "task" — just acknowledge
-      console.log(`ℹ️ Message ignored (no "task" keyword)`);
-      const twiml = `<?xml version="1.0" encoding="UTF-8"?>
-        <Response>
-          <Message>ℹ️ No task detected. Include the word "task" to create a Todoist task.</Message>
-        </Response>`;
-      res.type("text/xml").send(twiml);
-    }
   } catch (error) {
     console.error("❌ Error:", error.message);
     res.status(500).send("Internal Server Error");
